@@ -167,6 +167,7 @@ val App = FC<Props> {
     }
 
     create(Row) { r ->
+        r.key = "row"
         r.justify = "center"
         r.style = styles("padding" to "20px")
         

@@ -2,20 +2,22 @@ package cyou.kw92.updater
 
 import io.vertx.core.json.JsonArray
 import io.vertx.core.json.JsonObject
-import kotlinx.coroutines.*
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.newSingleThreadContext
+import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
+import java.util.*
 
-@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class, ExperimentalUuidApi::class)
+@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
 object State : AutoCloseable {
     val writeDispatcher = newSingleThreadContext("StateWriteDispatcher")
     val applyDispatcher = newSingleThreadContext("StateApplyDispatcher")
 
     val file = File("data.ndjson")
-    val configs = mutableMapOf<Uuid, AppConfig>()
-    val stdout = mutableMapOf<Uuid, MutableList<String>>()
-    val stderr = mutableMapOf<Uuid, MutableList<String>>()
+    val configs = mutableMapOf<UUID, AppConfig>()
+    val stdout = mutableMapOf<UUID, MutableList<String>>()
+    val stderr = mutableMapOf<UUID, MutableList<String>>()
 
     init {
         if (file.exists()) {

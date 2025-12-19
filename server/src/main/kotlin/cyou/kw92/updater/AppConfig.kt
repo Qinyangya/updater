@@ -8,45 +8,45 @@ import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
+import java.util.*
 import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalUuidApi::class)
 data class AppConfig(
     val name: String,
     val filePath: String,
-    val autoStart: Boolean = true,
-    val args: List<String> = emptyList(),
+    val autoStart: Boolean,
+    val args: List<String>,
     var pid: Long = 0L,
 ) {
     companion object {
         suspend fun create(request: JsonObject): JsonObject {
-            val id = (request.remove("id") as? String)?.let { Uuid.parse(it) } ?: Uuid.random()
+            val id = (request.remove("id") as? String)?.let { UUID.fromString(it) } ?: UUID.randomUUID()
             State.persistAndApply(Event.AppCreated(id, request.mapTo(AppConfig::class.java)))
             return JsonObject().put("ok", true).put("id", id.toString())
         }
 
         suspend fun update(request: JsonObject): JsonObject {
-            val id = Uuid.parse(request.remove("id") as String)
+            val id = UUID.fromString(request.remove("id") as String)
             State.persistAndApply(Event.AppRemoved(id))
             State.persistAndApply(Event.AppCreated(id, request.mapTo(AppConfig::class.java)))
             return JsonObject().put("ok", true)
         }
 
         suspend fun remove(request: JsonObject): JsonObject {
-            val id = Uuid.parse(request.remove("id") as String)
+            val id = UUID.fromString(request.remove("id") as String)
             State.persistAndApply(Event.AppRemoved(id))
             return JsonObject().put("ok", true)
         }
 
         suspend fun start(request: JsonObject): JsonObject {
-            val id = Uuid.parse(request.remove("id") as String)
+            val id = UUID.fromString(request.remove("id") as String)
             State.persistAndApply(Event.AppRequestedStart(id))
             return JsonObject().put("ok", true)
         }
 
         suspend fun stop(request: JsonObject): JsonObject {
-            val id = Uuid.parse(request.remove("id") as String)
+            val id = UUID.fromString(request.remove("id") as String)
             State.persistAndApply(Event.AppRequestedStop(id))
             return JsonObject().put("ok", true)
         }
@@ -64,7 +64,7 @@ data class AppConfig(
 
         suspend fun upload(ctx: RoutingContext): JsonObject {
             val idParam = ctx.request().getParam("id") ?: return JsonObject().put("ok", false)
-            val id = Uuid.parse(idParam)
+            val id = UUID.fromString(idParam)
             State.persistAndApply(Event.AppRequestedStop(id))
             val config = State.configs[id] ?: return JsonObject().put("ok", false)
             val targetPath = Paths.get(config.filePath)

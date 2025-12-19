@@ -34,7 +34,6 @@ suspend fun api(path: String, body: Any? = null): dynamic {
         .json().await()
 }
 
-// Helper for file upload
 suspend fun uploadFile(path: String, formData: org.w3c.xhr.FormData): dynamic {
      val options = json(
         "method" to "POST",

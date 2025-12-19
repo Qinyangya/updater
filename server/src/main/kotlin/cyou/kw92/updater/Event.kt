@@ -6,9 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.*
 import kotlin.jvm.optionals.getOrNull
 import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalUuidApi::class)
 abstract class Event {
@@ -26,7 +26,7 @@ abstract class Event {
         }
     }
 
-    data class AppCreated(val id: Uuid, val config: AppConfig) : Event() {
+    data class AppCreated(val id: UUID, val config: AppConfig) : Event() {
         override fun applyTo(state: State) {
             state.configs[id] = config
         }
@@ -34,7 +34,7 @@ abstract class Event {
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "AppCreated")
     }
 
-    data class AppRemoved(val id: Uuid) : Event() {
+    data class AppRemoved(val id: UUID) : Event() {
         override fun applyTo(state: State) {
             state.configs.remove(id)
         }
@@ -42,7 +42,7 @@ abstract class Event {
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "AppRemoved")
     }
 
-    data class AppRequestedStart(val id: Uuid) : Event() {
+    data class AppRequestedStart(val id: UUID) : Event() {
         override fun applyTo(state: State) = Unit
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "AppRequestedStart")
 
@@ -68,7 +68,7 @@ abstract class Event {
         }
     }
 
-    data class Stdout(val id: Uuid, val line: String) : Event() {
+    data class Stdout(val id: UUID, val line: String) : Event() {
         override fun applyTo(state: State) {
             state.stdout.getOrPut(id) { mutableListOf() }.add(line)
         }
@@ -76,7 +76,7 @@ abstract class Event {
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "Stdout")
     }
 
-    data class Stderr(val id: Uuid, val line: String) : Event() {
+    data class Stderr(val id: UUID, val line: String) : Event() {
         override fun applyTo(state: State) {
             state.stderr.getOrPut(id) { mutableListOf() }.add(line)
         }
@@ -84,12 +84,12 @@ abstract class Event {
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "Stderr")
     }
 
-    data class AppStarted(val id: Uuid, val pid: Long) : Event() {
+    data class AppStarted(val id: UUID, val pid: Long) : Event() {
         override fun applyTo(state: State) = state.configs[id]?.pid = pid
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "AppStarted")
     }
 
-    data class AppRequestedStop(val id: Uuid) : Event() {
+    data class AppRequestedStop(val id: UUID) : Event() {
         override fun applyTo(state: State) = Unit
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "AppRequestedStop")
 
@@ -100,7 +100,7 @@ abstract class Event {
         }
     }
 
-    data class AppStopped(val id: Uuid) : Event() {
+    data class AppStopped(val id: UUID) : Event() {
         override fun applyTo(state: State) = state.configs[id]?.pid = 0L
         override fun toJson(): JsonObject = JsonObject.mapFrom(this).put("eventType", "AppStopped")
     }
