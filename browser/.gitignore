@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+build/
+
+# Kotlin/JS
+kotlin-js-store/
+
+# Node/Bun
+node_modules/
+public/dist/
+*.log
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local configuration
+local.properties
+.env
+
+bun.lock
+
