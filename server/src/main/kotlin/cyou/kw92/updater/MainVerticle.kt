@@ -6,7 +6,6 @@ import io.vertx.ext.web.handler.StaticHandler
 import io.vertx.kotlin.coroutines.CoroutineRouterSupport
 import io.vertx.kotlin.coroutines.CoroutineVerticle
 import io.vertx.kotlin.coroutines.coAwait
-import java.util.*
 import kotlin.uuid.ExperimentalUuidApi
 
 @OptIn(ExperimentalUuidApi::class)
@@ -30,11 +29,11 @@ class MainVerticle : CoroutineVerticle(), CoroutineRouterSupport {
         for ((id, config) in State.configs) {
             if (config.pid != 0L) {
                 println("stopping application $id")
-                AppConfig.waitForStopped(id)
+                State.persistAndApply(Event.AppRequestedStop(id))
             }
             if (config.autoStart) {
                 println("starting application $id")
-                AppConfig.waitForStarted(id)
+                State.persistAndApply(Event.AppRequestedStart(id))
             }
         }
     }

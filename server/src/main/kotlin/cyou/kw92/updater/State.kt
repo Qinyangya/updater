@@ -10,6 +10,7 @@ import kotlin.uuid.Uuid
 @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class, ExperimentalUuidApi::class)
 object State : AutoCloseable {
     val writeDispatcher = newSingleThreadContext("StateWriteDispatcher")
+    val applyDispatcher = newSingleThreadContext("StateApplyDispatcher")
 
     val file = File("data.ndjson")
     val configs = mutableMapOf<Uuid, AppConfig>()
@@ -37,10 +38,16 @@ object State : AutoCloseable {
     suspend fun persistAndApply(vararg events: Event) {
         val json = "[${events.joinToString(", ") { it.toJson().encode() }}]\n"
         withContext(writeDispatcher) { file.appendText(json) }
-        events.forEach { it.applyTo(this); it.action(this) }
+        events.forEach { event ->
+            withContext(applyDispatcher) {
+                event.applyTo(this@State)
+                this@State
+            }.let { event.action(it) }
+        }
     }
 
     override fun close() {
         writeDispatcher.close()
+        applyDispatcher.close()
     }
 }
