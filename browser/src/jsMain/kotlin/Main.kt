@@ -8,21 +8,16 @@ import org.w3c.dom.HTMLInputElement
 import kotlinx.browser.window
 import org.w3c.files.Blob
 
-data class AppConfig(
+data class AppStatusInfo(
     val id: String,
     val name: String,
     val filePath: String,
     val autoStart: Boolean,
-    val args: List<String>
-)
-
-data class AppStatusInfo(
-    val id: String,
-    val config: AppConfig,
-    val running: Boolean,
-    val pid: Double?, // JS numbers are doubles
-    val exitCode: Int?
-)
+    val args: List<String>,
+    val pid: Double? // JS numbers are doubles, 0 = not running
+) {
+    val running: Boolean get() = pid != null && pid > 0
+}
 
 external interface AppProps : Props {
     var app: AppStatusInfo
@@ -66,7 +61,7 @@ val AppCard = FC<AppProps> { props ->
     }
 
     create(Card) { p ->
-        p.title = app.config.name
+        p.title = app.name
         p.extra = Fragment.create {
              create(Space) {
                  if (app.running) {
@@ -96,26 +91,20 @@ val AppCard = FC<AppProps> { props ->
             f.gap = "small"
 
             create(Typography.Text) { t ->
-               +"Path: ${app.config.filePath}"
+               +"Path: ${app.filePath}"
             }
             create(Typography.Text) { t ->
-               +"Args: ${app.config.args.joinToString(" ")}"
+               +"Args: ${app.args.joinToString(" ")}"
             }
             create(Typography.Text) { t ->
-               +"AutoStart: ${app.config.autoStart}"
+               +"AutoStart: ${app.autoStart}"
             }
             
             create(Space) {
                 create(Typography.Text) { t ->
                     t.strong = true
                     t.type = if (app.running) "success" else "secondary"
-                    +"Status: ${if (app.running) "RUNNING (PID: ${app.pid})" else "STOPPED"}"
-                }
-                if (!app.running && app.exitCode != null) {
-                    create(Typography.Text) { t ->
-                        t.type = "danger"
-                        +"(Exit Code: ${app.exitCode})"
-                    }
+                    +if (app.running) "Status: RUNNING (PID: ${app.pid?.toInt()})" else "Status: STOPPED"
                 }
             }
 
@@ -135,25 +124,20 @@ val App = FC<Props> {
     var newAppName by useState("")
     var newAppPath by useState("")
     var newAppArgs by useState("")
+    var newAppAutoStart by useState(true)
 
     fun refresh() {
         MainScope().launch {
-            val data = api("/api/apps")
+            val data = api("/api/app/list", json("id" to null))
             val list = (data as Array<dynamic>).map { obj ->
-                val configObj = obj.config
-                val argsArr = configObj.args as Array<String>
+                val argsArr = obj.args as Array<String>
                 AppStatusInfo(
                     id = obj.id as String,
-                    config = AppConfig(
-                        id = configObj.id as String,
-                        name = configObj.name as String,
-                        filePath = configObj.filePath as String,
-                        autoStart = configObj.autoStart as Boolean,
-                        args = argsArr.toList()
-                    ),
-                    running = obj.running as Boolean,
-                    pid = obj.pid as? Double,
-                    exitCode = obj.exitCode as? Int
+                    name = obj.name as String,
+                    filePath = obj.filePath as String,
+                    autoStart = obj.autoStart as Boolean,
+                    args = argsArr.toList(),
+                    pid = obj.pid as? Double
                 )
             }
             apps = list
@@ -164,18 +148,19 @@ val App = FC<Props> {
         refresh()
     }
 
-    fun handleAdd() {
+    fun handleCreate() {
         if (newAppName.isNotBlank() && newAppPath.isNotBlank()) {
             MainScope().launch {
-                api("/api/app/add", json(
+                api("/api/app/create", json(
                     "name" to newAppName,
                     "filePath" to newAppPath,
-                    "autoStart" to true,
+                    "autoStart" to newAppAutoStart,
                     "args" to newAppArgs.split(" ").filter { it.isNotBlank() }.toTypedArray()
                 ))
                 newAppName = ""
                 newAppPath = ""
                 newAppArgs = ""
+                newAppAutoStart = true
                 refresh()
             }
         }
@@ -202,9 +187,9 @@ val App = FC<Props> {
                 }
             }
 
-            // Add Form
+            // Create Form
             create(Card) { card ->
-                card.title = "Add New App"
+                card.title = "Create New App"
                 card.style = styles("marginBottom" to "20px")
                 
                 create(Flex) { f ->
@@ -228,9 +213,9 @@ val App = FC<Props> {
                     }
                     create(Button) { b ->
                         b.type = "primary"
-                        b.onClick = { handleAdd() }
+                        b.onClick = { handleCreate() }
                         b.icon = Fragment.create { create(PlusOutlined) }
-                        +"Add App"
+                        +"Create App"
                     }
                 }
             }
