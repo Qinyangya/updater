@@ -26,6 +26,18 @@ external interface AppProps : Props {
 
 val AppCard = FC<AppProps> { props ->
     val app = props.app
+    var isLogsModalOpen by useState(false)
+    var stdout by useState(emptyList<String>())
+    var stderr by useState(emptyList<String>())
+
+    fun fetchLogs() {
+        MainScope().launch {
+            val res = api("/api/app/logs", json("id" to app.id))
+            stdout = (res.stdout as Array<String>).toList()
+            stderr = (res.stderr as Array<String>).toList()
+            isLogsModalOpen = true
+        }
+    }
     
     fun handleStart() {
         MainScope().launch {
@@ -64,17 +76,21 @@ val AppCard = FC<AppProps> { props ->
         p.title = app.name
         p.extra = Fragment.create {
              create(Space) {
+                 create(Button) { btn ->
+                     btn.onClick = { fetchLogs() }
+                     +"查看日志"
+                 }
                  if (app.running) {
                      create(Button) { btn ->
                          btn.danger = true
                          btn.onClick = { handleStop() }
-                         +"Stop"
+                         +"停止"
                      }
                  } else {
                      create(Button) { btn ->
                          btn.type = "primary"
                          btn.onClick = { handleStart() }
-                         +"Start"
+                         +"启动"
                      }
                  }
                  create(Button) { btn ->
@@ -91,30 +107,103 @@ val AppCard = FC<AppProps> { props ->
             f.gap = "small"
 
             create(Typography.Text) { t ->
-               +"Path: ${app.filePath}"
+               +"路径: ${app.filePath}"
+            }
+            create(Flex) { f2 ->
+                f2.align = "center"
+                f2.gap = "small"
+                create(Typography.Text) { t -> +"自动启动:" }
+                create(Switch) { s ->
+                    s.checked = app.autoStart
+                    s.onChange = { checked: Boolean ->
+                        MainScope().launch {
+                            api("/api/app/update", json(
+                                "id" to app.id,
+                                "name" to app.name,
+                                "filePath" to app.filePath,
+                                "autoStart" to checked,
+                                "args" to app.args.toTypedArray()
+                            ))
+                            props.onRefresh()
+                        }
+                    }
+                }
             }
             create(Typography.Text) { t ->
-               +"Args: ${app.args.joinToString(" ")}"
-            }
-            create(Typography.Text) { t ->
-               +"AutoStart: ${app.autoStart}"
+               +"参数: ${app.args.joinToString(" ")}"
             }
             
             create(Space) {
                 create(Typography.Text) { t ->
                     t.strong = true
                     t.type = if (app.running) "success" else "secondary"
-                    +if (app.running) "Status: RUNNING (PID: ${app.pid?.toInt()})" else "Status: STOPPED"
+                    +if (app.running) "状态: 运行中 (PID: ${app.pid?.toInt()})" else "状态: 已停止"
                 }
             }
 
             create(Divider)
             
-            create(Typography.Text) { t -> +"Update AppImage:" }
+            create(Typography.Text) { t -> +"更新 AppImage 文件:" }
             create(Input) { i ->
                 i.type = "file"
                 i.onChange = { e: dynamic -> handleUpload(e) }
             }
+        }
+    }
+
+    create(Modal) { m ->
+        m.title = "${app.name} 日志"
+        m.open = isLogsModalOpen
+        m.onCancel = { isLogsModalOpen = false }
+        m.onOk = { isLogsModalOpen = false }
+        m.width = 800
+        
+        create(Tabs) { t ->
+            t.items = arrayOf(
+                json(
+                    "key" to "stdout",
+                    "label" to "Stdout",
+                    "children" to Fragment.create {
+                        create(List) { l ->
+                            l.dataSource = stdout.toTypedArray()
+                            l.size = "small"
+                            l.renderItem = { item: String, _: Int ->
+                                Fragment.create {
+                                    create(Typography.Text) { txt ->
+                                        txt.code = true
+                                        +item
+                                    }
+                                    create(Divider) { d ->
+                                        d.style = styles("margin" to "4px 0")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ),
+                json(
+                    "key" to "stderr",
+                    "label" to "Stderr",
+                    "children" to Fragment.create {
+                        create(List) { l ->
+                            l.dataSource = stderr.toTypedArray()
+                            l.size = "small"
+                            l.renderItem = { item: String, _: Int ->
+                                Fragment.create {
+                                    create(Typography.Text) { txt ->
+                                        txt.code = true
+                                        txt.type = "danger"
+                                        +item
+                                    }
+                                    create(Divider) { d ->
+                                        d.style = styles("margin" to "4px 0")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                )
+            )
         }
     }
 }
@@ -123,7 +212,7 @@ val App = FC<Props> {
     var apps by useState(emptyList<AppStatusInfo>())
     var newAppName by useState("")
     var newAppPath by useState("")
-    var newAppArgs by useState("")
+    var newAppArgs by useState(emptyList<String>())
     var newAppAutoStart by useState(true)
 
     fun refresh() {
@@ -155,11 +244,11 @@ val App = FC<Props> {
                     "name" to newAppName,
                     "filePath" to newAppPath,
                     "autoStart" to newAppAutoStart,
-                    "args" to newAppArgs.split(" ").filter { it.isNotBlank() }.toTypedArray()
+                    "args" to newAppArgs.filter { it.isNotBlank() }.toTypedArray()
                 ))
                 newAppName = ""
                 newAppPath = ""
-                newAppArgs = ""
+                newAppArgs = emptyList()
                 newAppAutoStart = true
                 refresh()
             }
@@ -179,18 +268,13 @@ val App = FC<Props> {
                 f.align = "center"
                 create(Typography.Title) { t ->
                     t.level = 2
-                    +"AppImage Manager"
-                }
-                create(Button) { b ->
-                    b.icon = Fragment.create { create(ReloadOutlined) }
-                    b.onClick = { refresh() }
-                    +"Refresh"
+                    +"AppImage 管理器"
                 }
             }
 
             // Create Form
             create(Card) { card ->
-                card.title = "Create New App"
+                card.title = "创建新应用"
                 card.style = styles("marginBottom" to "20px")
                 
                 create(Flex) { f ->
@@ -198,25 +282,56 @@ val App = FC<Props> {
                     f.gap = "small"
                     
                     create(Input) { i ->
-                        i.placeholder = "Name"
+                        i.placeholder = "应用名称"
                         i.value = newAppName
                         i.onChange = { e: dynamic -> newAppName = e.target.value as String }
                     }
                     create(Input) { i ->
-                        i.placeholder = "File Path (e.g. /home/user/apps/myapp.AppImage)"
+                        i.placeholder = "文件路径 (例如 /home/user/apps/myapp.AppImage)"
                         i.value = newAppPath
                         i.onChange = { e: dynamic -> newAppPath = e.target.value as String }
                     }
-                    create(Input) { i ->
-                        i.placeholder = "Args (space separated)"
-                        i.value = newAppArgs
-                        i.onChange = { e: dynamic -> newAppArgs = e.target.value as String }
+
+                    create(Flex) { f2 ->
+                        f2.align = "center"
+                        f2.gap = "small"
+                        create(Typography.Text) { t -> +"自动启动:" }
+                        create(Switch) { s ->
+                            s.checked = newAppAutoStart
+                            s.onChange = { checked: Boolean -> newAppAutoStart = checked }
+                        }
                     }
+                    
+                    create(Typography.Text) { t -> +"启动参数:" }
+                    newAppArgs.forEachIndexed { index, arg ->
+                        create(Flex) { argFlex ->
+                            argFlex.gap = "small"
+                            create(Input) { i ->
+                                i.value = arg
+                                i.onChange = { e: dynamic ->
+                                    val newVal = e.target.value as String
+                                    newAppArgs = newAppArgs.toMutableList().apply { this[index] = newVal }
+                                }
+                            }
+                            create(Button) { b ->
+                                b.icon = Fragment.create { create(MinusOutlined) }
+                                b.onClick = {
+                                    newAppArgs = newAppArgs.toMutableList().apply { removeAt(index) }
+                                }
+                            }
+                        }
+                    }
+                    create(Button) { b ->
+                        b.icon = Fragment.create { create(PlusOutlined) }
+                        b.onClick = { newAppArgs = newAppArgs + "" }
+                        +"添加参数"
+                    }
+
                     create(Button) { b ->
                         b.type = "primary"
                         b.onClick = { handleCreate() }
                         b.icon = Fragment.create { create(PlusOutlined) }
-                        +"Create App"
+                        +"创建应用"
                     }
                 }
             }

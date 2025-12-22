@@ -7,11 +7,11 @@ import react.Props
 @JsName("PlusOutlined")
 external val PlusOutlined: FC<Props>
 
+@JsName("MinusOutlined")
+external val MinusOutlined: FC<Props>
+
 @JsName("DeleteOutlined")
 external val DeleteOutlined: FC<Props>
-
-@JsName("ReloadOutlined")
-external val ReloadOutlined: FC<Props>
 
 @JsName("UploadOutlined")
 external val UploadOutlined: FC<Props>

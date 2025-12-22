@@ -19,6 +19,7 @@ class MainVerticle : CoroutineVerticle(), CoroutineRouterSupport {
         router.post("/api/app/start").coRespond { ctx -> AppConfig.start(ctx.body().asJsonObject()) }
         router.post("/api/app/stop").coRespond { ctx -> AppConfig.stop(ctx.body().asJsonObject()) }
         router.post("/api/app/list").coRespond { ctx -> AppConfig.list(ctx.body().asJsonObject()) }
+        router.post("/api/app/logs").coRespond { ctx -> AppConfig.logs(ctx.body().asJsonObject()) }
         router.post("/api/app/upload").coRespond { ctx -> AppConfig.upload(ctx) }
         router.route("/*").handler(
             StaticHandler.create("public").setIndexPage("index.html").setDirectoryListing(false)

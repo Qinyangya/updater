@@ -78,5 +78,12 @@ data class AppConfig(
             State.persistAndApply(Event.AppRequestedStart(id))
             return JsonObject().put("ok", true)
         }
+
+        fun logs(request: JsonObject): JsonObject {
+            val id = UUID.fromString(request.getString("id"))
+            return JsonObject()
+                .put("stdout", JsonArray(State.stdout[id] ?: emptyList<String>()))
+                .put("stderr", JsonArray(State.stderr[id] ?: emptyList<String>()))
+        }
     }
 }

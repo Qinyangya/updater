@@ -3,8 +3,10 @@
   "module": "index.ts",
   "type": "module",
   "scripts": {
-    "build": "bun build ./build/compileSync/js/main/developmentExecutable/kotlin/updater.js --outdir ./public/dist --entry-naming [name].js --sourcemap=inline",
-    "dev": "./gradlew compileDevelopmentExecutableKotlinJs && bun run build && ../server/gradlew -p ../server run"
+    "build-dev": "bun build ./build/compileSync/js/main/developmentExecutable/kotlin/updater.js --outdir ./public/dist --entry-naming [name].js --sourcemap=inline",
+    "build-prod": "bun build ./build/compileSync/js/main/productionExecutable/kotlin/updater.js --outdir ./public/dist --entry-naming [name].js",
+    "dev": "./gradlew compileDevelopmentExecutableKotlinJs && bun run build-dev && ../server/gradlew -p ../server run",
+    "prod": "./gradlew compileProductionExecutableKotlinJs && bun run build-prod && ../server/gradlew -p ../server jar && cp -R ./public ../server/build/libs/"
   },
   "dependencies": {
     "@ant-design/icons": "^6.1.0",

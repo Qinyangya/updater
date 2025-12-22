@@ -21,6 +21,12 @@ abstract class Event {
             return when (val type = json.remove("eventType") as String) {
                 "AppCreated" -> json.mapTo(AppCreated::class.java)
                 "AppRemoved" -> json.mapTo(AppRemoved::class.java)
+                "AppRequestedStart" -> json.mapTo(AppRequestedStart::class.java)
+                "Stdout" -> json.mapTo(Stdout::class.java)
+                "Stderr" -> json.mapTo(Stderr::class.java)
+                "AppStarted" -> json.mapTo(AppStarted::class.java)
+                "AppRequestedStop" -> json.mapTo(AppRequestedStop::class.java)
+                "AppStopped" -> json.mapTo(AppStopped::class.java)
                 else -> throw IllegalArgumentException("Unknown event type: $type")
             }
         }

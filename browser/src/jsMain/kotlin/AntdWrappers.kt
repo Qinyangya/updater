@@ -16,6 +16,9 @@ external val Card: FC<Props>
 @JsName("Checkbox")
 external val Checkbox: FC<Props>
 
+@JsName("Switch")
+external val Switch: FC<Props>
+
 @JsName("Space")
 external val Space: dynamic
 
@@ -36,3 +39,12 @@ external val Col: FC<Props>
 
 @JsName("Divider")
 external val Divider: FC<Props>
+
+@JsName("Modal")
+external val Modal: FC<Props>
+
+@JsName("List")
+external val List: dynamic
+
+@JsName("Tabs")
+external val Tabs: dynamic
