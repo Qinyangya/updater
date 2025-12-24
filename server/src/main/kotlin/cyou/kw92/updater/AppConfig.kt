@@ -65,8 +65,11 @@ data class AppConfig(
         suspend fun upload(ctx: RoutingContext): JsonObject {
             val idParam = ctx.request().getParam("id") ?: return JsonObject().put("ok", false)
             val id = UUID.fromString(idParam)
-            State.persistAndApply(Event.AppRequestedStop(id))
             val config = State.configs[id] ?: return JsonObject().put("ok", false)
+            if (config.pid != 0L) {
+                println("stopping application $id")
+                State.persistAndApply(Event.AppRequestedStop(id))
+            }
             val targetPath = Paths.get(config.filePath)
             withContext(Dispatchers.IO) {
                 Files.createDirectories(targetPath.parent)
@@ -75,7 +78,10 @@ data class AppConfig(
                 val uploadedFile = Paths.get(fileUpload.uploadedFileName())
                 Files.move(uploadedFile, targetPath, StandardCopyOption.REPLACE_EXISTING)
             }
-            State.persistAndApply(Event.AppRequestedStart(id))
+            if (config.autoStart) {
+                println("starting application $id")
+                State.persistAndApply(Event.AppRequestedStart(id))
+            }
             return JsonObject().put("ok", true)
         }
 
