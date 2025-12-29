@@ -29,6 +29,8 @@ val AppCard = FC<AppProps> { props ->
     var isLogsModalOpen by useState(false)
     var stdout by useState(emptyList<String>())
     var stderr by useState(emptyList<String>())
+    var useCustomPath by useState(false)
+    var customPath by useState("")
 
     fun fetchLogs() {
         MainScope().launch {
@@ -65,8 +67,13 @@ val AppCard = FC<AppProps> { props ->
         if (file != null) {
             val formData = org.w3c.xhr.FormData()
             formData.append("file", file as Blob)
+            val encodedPath = js("encodeURIComponent") as (String) -> String
+            val url = if (useCustomPath && customPath.isNotBlank())
+                "/api/app/upload?id=${app.id}&targetPath=${encodedPath(customPath)}"
+            else
+                "/api/app/upload?id=${app.id}"
             MainScope().launch {
-                uploadFile("/api/app/upload?id=${app.id}", formData)
+                uploadFile(url, formData)
                 props.onRefresh()
             }
         }
@@ -142,11 +149,27 @@ val AppCard = FC<AppProps> { props ->
             }
 
             create(Divider)
-            
-            create(Typography.Text) { t -> +"更新 AppImage 文件:" }
+
+            create(Typography.Text) { t -> +"更新文件:" }
             create(Input) { i ->
                 i.type = "file"
                 i.onChange = { e: dynamic -> handleUpload(e) }
+            }
+            create(Flex) { f2 ->
+                f2.align = "center"
+                f2.gap = "small"
+                create(Typography.Text) { t -> +"自定义路径:" }
+                create(Switch) { s ->
+                    s.checked = useCustomPath
+                    s.onChange = { checked: Boolean -> useCustomPath = checked }
+                }
+            }
+            if (useCustomPath) {
+                create(Input) { i ->
+                    i.placeholder = "目标文件绝对路径 (例如 /home/user/.config/app/config.json)"
+                    i.value = customPath
+                    i.onChange = { e: dynamic -> customPath = e.target.value as String }
+                }
             }
         }
     }

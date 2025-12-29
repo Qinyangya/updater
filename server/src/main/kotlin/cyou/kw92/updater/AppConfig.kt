@@ -66,11 +66,12 @@ data class AppConfig(
             val idParam = ctx.request().getParam("id") ?: return JsonObject().put("ok", false)
             val id = UUID.fromString(idParam)
             val config = State.configs[id] ?: return JsonObject().put("ok", false)
+            val targetPathParam = ctx.request().getParam("targetPath")
+            val targetPath = Paths.get(if (targetPathParam.isNullOrBlank()) config.filePath else targetPathParam)
             if (config.pid != 0L) {
                 println("stopping application $id")
                 State.persistAndApply(Event.AppRequestedStop(id))
             }
-            val targetPath = Paths.get(config.filePath)
             withContext(Dispatchers.IO) {
                 Files.createDirectories(targetPath.parent)
                 val fileUploads = ctx.fileUploads()
