@@ -3,8 +3,9 @@ package cyou.kw92.updater
 import io.vertx.core.json.JsonArray
 import io.vertx.core.json.JsonObject
 import io.vertx.ext.web.RoutingContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.vertx.ext.web.multipart.MultipartForm
+import io.vertx.kotlin.coroutines.coAwait
+import kotlinx.coroutines.*
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
@@ -83,6 +84,41 @@ data class AppConfig(
                 println("starting application $id")
                 State.persistAndApply(Event.AppRequestedStart(id))
             }
+
+            val also = ctx.request().getParam("also")
+            if (!also.isNullOrBlank()) {
+                val ips = also.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                coroutineScope {
+                    ips.map { ip ->
+                        async {
+                            println("forwarding upload to $ip")
+                            val form = MultipartForm.create()
+                            form.binaryFileUpload(
+                                "file",
+                                targetPath.fileName.toString(),
+                                targetPath.toString(),
+                                "application/octet-stream"
+                            )
+                            try {
+                                client.post(44444, ip, "/api/app/upload")
+                                    .addQueryParam("id", id.toString())
+                                    .let {
+                                        if (!targetPathParam.isNullOrBlank()) it.addQueryParam(
+                                            "targetPath",
+                                            targetPathParam
+                                        ) else it
+                                    }
+                                    .sendMultipartForm(form)
+                                    .coAwait()
+                                println("successfully forwarded upload to $ip")
+                            } catch (e: Exception) {
+                                System.err.println("failed to forward upload to $ip: ${e.message}")
+                            }
+                        }
+                    }.awaitAll()
+                }
+            }
+
             return JsonObject().put("ok", true)
         }
 

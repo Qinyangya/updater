@@ -31,6 +31,7 @@ val AppCard = FC<AppProps> { props ->
     var stderr by useState(emptyList<String>())
     var useCustomPath by useState(false)
     var customPath by useState("")
+    var alsoIps by useState("")
 
     fun fetchLogs() {
         MainScope().launch {
@@ -68,10 +69,13 @@ val AppCard = FC<AppProps> { props ->
             val formData = org.w3c.xhr.FormData()
             formData.append("file", file as Blob)
             val encodedPath = js("encodeURIComponent") as (String) -> String
-            val url = if (useCustomPath && customPath.isNotBlank())
+            var url = if (useCustomPath && customPath.isNotBlank())
                 "/api/app/upload?id=${app.id}&targetPath=${encodedPath(customPath)}"
             else
                 "/api/app/upload?id=${app.id}"
+            if (alsoIps.isNotBlank()) {
+                url += "&also=${encodedPath(alsoIps)}"
+            }
             MainScope().launch {
                 uploadFile(url, formData)
                 props.onRefresh()
@@ -170,6 +174,12 @@ val AppCard = FC<AppProps> { props ->
                     i.value = customPath
                     i.onChange = { e: dynamic -> customPath = e.target.value as String }
                 }
+            }
+            create(Typography.Text) { t -> +"同步更新这些 IP (逗号分隔):" }
+            create(Input) { i ->
+                i.placeholder = "192.168.1.101, 192.168.1.102"
+                i.value = alsoIps
+                i.onChange = { e: dynamic -> alsoIps = e.target.value as String }
             }
         }
     }
