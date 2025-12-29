@@ -54,6 +54,7 @@ abstract class Event {
 
         override suspend fun action(state: State) {
             val config = state.configs[id] ?: return
+            if (config.pid != 0L) return
             val file = File(config.filePath)
             if (!file.exists()) return
             if (!file.canExecute()) file.setExecutable(true)
@@ -64,11 +65,13 @@ abstract class Event {
                 process.inputReader().useLines { lines ->
                     lines.forEach { line -> State.persistAndApply(Stdout(id, line)) }
                 }
+                State.persistAndApply(AppStopped(id))
             }
             CoroutineScope(Dispatchers.IO).launch {
                 process.errorReader().useLines { lines ->
                     lines.forEach { line -> State.persistAndApply(Stderr(id, line)) }
                 }
+                State.persistAndApply(AppStopped(id))
             }
             State.persistAndApply(AppStarted(id, process.pid()))
         }
@@ -101,6 +104,7 @@ abstract class Event {
 
         override suspend fun action(state: State) {
             val config = state.configs[id] ?: return
+            if (config.pid == 0L) return
             ProcessHandle.of(config.pid).getOrNull()?.destroyForcibly()
             State.persistAndApply(AppStopped(id))
         }
