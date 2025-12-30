@@ -61,19 +61,22 @@ abstract class Event {
             val process = withContext(Dispatchers.IO) {
                 ProcessBuilder(listOf(config.filePath) + config.args).start()
             }
+            State.persistAndApply(AppStarted(id, process.pid()))
+            process.onExit().thenAccept {
+                CoroutineScope(Dispatchers.IO).launch {
+                    State.persistAndApply(AppStopped(id))
+                }
+            }
             CoroutineScope(Dispatchers.IO).launch {
                 process.inputReader().useLines { lines ->
                     lines.forEach { line -> State.persistAndApply(Stdout(id, line)) }
                 }
-                State.persistAndApply(AppStopped(id))
             }
             CoroutineScope(Dispatchers.IO).launch {
                 process.errorReader().useLines { lines ->
                     lines.forEach { line -> State.persistAndApply(Stderr(id, line)) }
                 }
-                State.persistAndApply(AppStopped(id))
             }
-            State.persistAndApply(AppStarted(id, process.pid()))
         }
     }
 

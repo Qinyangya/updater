@@ -43,200 +43,214 @@ val AppCard = FC<AppProps> { props ->
     }
     
     fun handleStart() {
-        MainScope().launch {
-            api("/api/app/start", json("id" to app.id))
-            props.onRefresh()
+        requireKey { key ->
+            MainScope().launch {
+                api("/api/app/start", json("id" to app.id), key = key)
+                props.onRefresh()
+            }
         }
     }
 
     fun handleStop() {
-        MainScope().launch {
-            api("/api/app/stop", json("id" to app.id))
-            props.onRefresh()
+        requireKey { key ->
+            MainScope().launch {
+                api("/api/app/stop", json("id" to app.id), key = key)
+                props.onRefresh()
+            }
         }
     }
 
     fun handleRemove() {
-        MainScope().launch {
-            api("/api/app/remove", json("id" to app.id))
-            props.onRefresh()
+        requireKey { key ->
+            MainScope().launch {
+                api("/api/app/remove", json("id" to app.id), key = key)
+                props.onRefresh()
+            }
         }
     }
 
     fun handleUpload(e: dynamic) {
         val file = e.target.files[0]
         if (file != null) {
-            val formData = org.w3c.xhr.FormData()
-            formData.append("file", file as Blob)
-            val encodedPath = js("encodeURIComponent") as (String) -> String
-            var url = if (useCustomPath && customPath.isNotBlank())
-                "/api/app/upload?id=${app.id}&targetPath=${encodedPath(customPath)}"
-            else
-                "/api/app/upload?id=${app.id}"
-            if (alsoIps.isNotBlank()) {
-                url += "&also=${encodedPath(alsoIps)}"
-            }
-            MainScope().launch {
-                uploadFile(url, formData)
-                props.onRefresh()
+            requireKey { key ->
+                val formData = org.w3c.xhr.FormData()
+                formData.append("file", file as Blob)
+                val encodedPath = js("encodeURIComponent") as (String) -> String
+                var url = if (useCustomPath && customPath.isNotBlank())
+                    "/api/app/upload?id=${app.id}&targetPath=${encodedPath(customPath)}"
+                else
+                    "/api/app/upload?id=${app.id}"
+                if (alsoIps.isNotBlank()) {
+                    url += "&also=${encodedPath(alsoIps)}"
+                }
+                MainScope().launch {
+                    uploadFile(url, formData, key = key)
+                    props.onRefresh()
+                }
             }
         }
     }
 
-    create(Card) { p ->
-        p.title = app.name
-        p.extra = Fragment.create {
-             create(Space) {
-                 create(Button) { btn ->
-                     btn.onClick = { fetchLogs() }
-                     +"查看日志"
-                 }
-                 if (app.running) {
+    create(Fragment) {
+        create(Card) { p ->
+            p.title = app.name
+            p.extra = Fragment.create {
+                 create(Space) {
+                     create(Button) { btn ->
+                         btn.onClick = { fetchLogs() }
+                         +"查看日志"
+                     }
+                     if (app.running) {
+                         create(Button) { btn ->
+                             btn.danger = true
+                             btn.onClick = { handleStop() }
+                             +"停止"
+                         }
+                     } else {
+                         create(Button) { btn ->
+                             btn.type = "primary"
+                             btn.onClick = { handleStart() }
+                             +"启动"
+                         }
+                     }
                      create(Button) { btn ->
                          btn.danger = true
-                         btn.onClick = { handleStop() }
-                         +"停止"
-                     }
-                 } else {
-                     create(Button) { btn ->
-                         btn.type = "primary"
-                         btn.onClick = { handleStart() }
-                         +"启动"
+                         btn.icon = Fragment.create { create(DeleteOutlined) }
+                         btn.onClick = { handleRemove() }
                      }
                  }
-                 create(Button) { btn ->
-                     btn.danger = true
-                     btn.icon = Fragment.create { create(DeleteOutlined) }
-                     btn.onClick = { handleRemove() }
-                 }
-             }
-        }
-        p.style = styles("marginBottom" to "16px")
+            }
+            p.style = styles("marginBottom" to "16px")
 
-        create(Flex) { f ->
-            f.vertical = true
-            f.gap = "small"
+            create(Flex) { f ->
+                f.vertical = true
+                f.gap = "small"
 
-            create(Typography.Text) { t ->
-               +"路径: ${app.filePath}"
-            }
-            create(Flex) { f2 ->
-                f2.align = "center"
-                f2.gap = "small"
-                create(Typography.Text) { t -> +"自动启动:" }
-                create(Switch) { s ->
-                    s.checked = app.autoStart
-                    s.onChange = { checked: Boolean ->
-                        MainScope().launch {
-                            api("/api/app/update", json(
-                                "id" to app.id,
-                                "name" to app.name,
-                                "filePath" to app.filePath,
-                                "autoStart" to checked,
-                                "args" to app.args.toTypedArray()
-                            ))
-                            props.onRefresh()
-                        }
-                    }
-                }
-            }
-            create(Typography.Text) { t ->
-               +"参数: ${app.args.joinToString(" ")}"
-            }
-            
-            create(Space) {
                 create(Typography.Text) { t ->
-                    t.strong = true
-                    t.type = if (app.running) "success" else "secondary"
-                    +if (app.running) "状态: 运行中 (PID: ${app.pid?.toInt()})" else "状态: 已停止"
+                   +"路径: ${app.filePath}"
                 }
-            }
-
-            create(Divider)
-
-            create(Typography.Text) { t -> +"更新文件:" }
-            create(Input) { i ->
-                i.type = "file"
-                i.onChange = { e: dynamic -> handleUpload(e) }
-            }
-            create(Flex) { f2 ->
-                f2.align = "center"
-                f2.gap = "small"
-                create(Typography.Text) { t -> +"自定义路径:" }
-                create(Switch) { s ->
-                    s.checked = useCustomPath
-                    s.onChange = { checked: Boolean -> useCustomPath = checked }
+                create(Flex) { f2 ->
+                    f2.align = "center"
+                    f2.gap = "small"
+                    create(Typography.Text) { t -> +"自动启动:" }
+                    create(Switch) { s ->
+                        s.checked = app.autoStart
+                        s.onChange = { checked: Boolean ->
+                            requireKey { key ->
+                                MainScope().launch {
+                                    api("/api/app/update", json(
+                                        "id" to app.id,
+                                        "name" to app.name,
+                                        "filePath" to app.filePath,
+                                        "autoStart" to checked,
+                                        "args" to app.args.toTypedArray()
+                                    ), key = key)
+                                    props.onRefresh()
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            if (useCustomPath) {
+                create(Typography.Text) { t ->
+                   +"参数: ${app.args.joinToString(" ")}"
+                }
+                
+                create(Space) {
+                    create(Typography.Text) { t ->
+                        t.strong = true
+                        t.type = if (app.running) "success" else "secondary"
+                        +if (app.running) "状态: 运行中 (PID: ${app.pid?.toInt()})" else "状态: 已停止"
+                    }
+                }
+
+                create(Divider)
+
+                create(Typography.Text) { t -> +"更新文件:" }
                 create(Input) { i ->
-                    i.placeholder = "目标文件绝对路径 (例如 /home/user/.config/app/config.json)"
-                    i.value = customPath
-                    i.onChange = { e: dynamic -> customPath = e.target.value as String }
+                    i.type = "file"
+                    i.onChange = { e: dynamic -> handleUpload(e) }
                 }
-            }
-            create(Typography.Text) { t -> +"同步更新这些 IP (逗号分隔):" }
-            create(Input) { i ->
-                i.placeholder = "192.168.1.101, 192.168.1.102"
-                i.value = alsoIps
-                i.onChange = { e: dynamic -> alsoIps = e.target.value as String }
+                create(Flex) { f2 ->
+                    f2.align = "center"
+                    f2.gap = "small"
+                    create(Typography.Text) { t -> +"自定义路径:" }
+                    create(Switch) { s ->
+                        s.checked = useCustomPath
+                        s.onChange = { checked: Boolean -> useCustomPath = checked }
+                    }
+                }
+                if (useCustomPath) {
+                    create(Input) { i ->
+                        i.placeholder = "目标文件绝对路径 (例如 /home/user/.config/app/config.json)"
+                        i.value = customPath
+                        i.onChange = { e: dynamic -> customPath = e.target.value as String }
+                    }
+                }
+                create(Typography.Text) { t -> +"同步更新这些 IP (逗号分隔):" }
+                create(Input) { i ->
+                    i.placeholder = "192.168.1.101, 192.168.1.102"
+                    i.value = alsoIps
+                    i.onChange = { e: dynamic -> alsoIps = e.target.value as String }
+                }
             }
         }
-    }
 
-    create(Modal) { m ->
-        m.title = "${app.name} 日志"
-        m.open = isLogsModalOpen
-        m.onCancel = { isLogsModalOpen = false }
-        m.onOk = { isLogsModalOpen = false }
-        m.width = 800
-        
-        create(Tabs) { t ->
-            t.items = arrayOf(
-                json(
-                    "key" to "stdout",
-                    "label" to "Stdout",
-                    "children" to Fragment.create {
-                        create(List) { l ->
-                            l.dataSource = stdout.toTypedArray()
-                            l.size = "small"
-                            l.renderItem = { item: String, _: Int ->
-                                Fragment.create {
-                                    create(Typography.Text) { txt ->
-                                        txt.code = true
-                                        +item
-                                    }
-                                    create(Divider) { d ->
-                                        d.style = styles("margin" to "4px 0")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                ),
-                json(
-                    "key" to "stderr",
-                    "label" to "Stderr",
-                    "children" to Fragment.create {
-                        create(List) { l ->
-                            l.dataSource = stderr.toTypedArray()
-                            l.size = "small"
-                            l.renderItem = { item: String, _: Int ->
-                                Fragment.create {
-                                    create(Typography.Text) { txt ->
-                                        txt.code = true
-                                        txt.type = "danger"
-                                        +item
-                                    }
-                                    create(Divider) { d ->
-                                        d.style = styles("margin" to "4px 0")
+        create(Modal) { m ->
+            m.title = "${app.name} 日志"
+            m.open = isLogsModalOpen
+            m.onCancel = { isLogsModalOpen = false }
+            m.onOk = { isLogsModalOpen = false }
+            m.width = 800
+            
+            create(Tabs) { t ->
+                t.items = arrayOf(
+                    json(
+                        "key" to "stdout",
+                        "label" to "Stdout",
+                        "children" to Fragment.create {
+                            create(List) { l ->
+                                l.dataSource = stdout.toTypedArray()
+                                l.size = "small"
+                                l.renderItem = { item: String, index: Int ->
+                                    Fragment.create {
+                                        this.asDynamic().key = index.toString()
+                                        create(Typography.Text) { txt ->
+                                            txt.code = true
+                                            +item
+                                        }
+                                        create(Divider) { d ->
+                                            d.style = styles("margin" to "4px 0")
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
+                    ),
+                    json(
+                        "key" to "stderr",
+                        "label" to "Stderr",
+                        "children" to Fragment.create {
+                            create(List) { l ->
+                                l.dataSource = stderr.toTypedArray()
+                                l.size = "small"
+                                l.renderItem = { item: String, index: Int ->
+                                    Fragment.create {
+                                        this.asDynamic().key = index.toString()
+                                        create(Typography.Text) { txt ->
+                                            txt.code = true
+                                            txt.type = "danger"
+                                            +item
+                                        }
+                                        create(Divider) { d ->
+                                            d.style = styles("margin" to "4px 0")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    )
                 )
-            )
+            }
         }
     }
 }
@@ -272,18 +286,20 @@ val App = FC<Props> {
 
     fun handleCreate() {
         if (newAppName.isNotBlank() && newAppPath.isNotBlank()) {
-            MainScope().launch {
-                api("/api/app/create", json(
-                    "name" to newAppName,
-                    "filePath" to newAppPath,
-                    "autoStart" to newAppAutoStart,
-                    "args" to newAppArgs.filter { it.isNotBlank() }.toTypedArray()
-                ))
-                newAppName = ""
-                newAppPath = ""
-                newAppArgs = emptyList()
-                newAppAutoStart = true
-                refresh()
+            requireKey { key ->
+                MainScope().launch {
+                    api("/api/app/create", json(
+                        "name" to newAppName,
+                        "filePath" to newAppPath,
+                        "autoStart" to newAppAutoStart,
+                        "args" to newAppArgs.filter { it.isNotBlank() }.toTypedArray()
+                    ), key = key)
+                    newAppName = ""
+                    newAppPath = ""
+                    newAppArgs = emptyList()
+                    newAppAutoStart = true
+                    refresh()
+                }
             }
         }
     }
@@ -338,6 +354,7 @@ val App = FC<Props> {
                     create(Typography.Text) { t -> +"启动参数:" }
                     newAppArgs.forEachIndexed { index, arg ->
                         create(Flex) { argFlex ->
+                            argFlex.key = index.toString()
                             argFlex.gap = "small"
                             create(Input) { i ->
                                 i.value = arg
