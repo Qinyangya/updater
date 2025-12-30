@@ -52,8 +52,12 @@ suspend fun api(path: String, body: Any? = null, key: String? = null): dynamic {
         "body" to if (body != null) JSON.stringify(body) else "{}"
     )
     val url = appendKey(path, key)
-    return window.fetch(url, options.unsafeCast<org.w3c.fetch.RequestInit>()).await()
-        .json().await()
+    val res = window.fetch(url, options.unsafeCast<org.w3c.fetch.RequestInit>()).await()
+    if (!res.ok) {
+        val text = res.text().await()
+        throw Exception("HTTP ${res.status}: $text")
+    }
+    return res.json().await()
 }
 
 suspend fun uploadFile(path: String, formData: org.w3c.xhr.FormData, key: String? = null): dynamic {
@@ -62,6 +66,10 @@ suspend fun uploadFile(path: String, formData: org.w3c.xhr.FormData, key: String
         "body" to formData
     )
     val url = appendKey(path, key)
-    return window.fetch(url, options.unsafeCast<org.w3c.fetch.RequestInit>()).await()
-        .json().await()
+    val res = window.fetch(url, options.unsafeCast<org.w3c.fetch.RequestInit>()).await()
+    if (!res.ok) {
+        val text = res.text().await()
+        throw Exception("HTTP ${res.status}: $text")
+    }
+    return res.json().await()
 }

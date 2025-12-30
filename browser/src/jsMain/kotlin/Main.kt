@@ -32,6 +32,7 @@ val AppCard = FC<AppProps> { props ->
     var useCustomPath by useState(false)
     var customPath by useState("")
     var alsoIps by useState("")
+    var selectedFile by useState<dynamic>(null)
 
     fun fetchLogs() {
         scope.launch {
@@ -69,8 +70,8 @@ val AppCard = FC<AppProps> { props ->
         }
     }
 
-    fun handleUpload(e: dynamic) {
-        val file = e.target.files[0]
+    fun handleUpload() {
+        val file = selectedFile
         if (file != null) {
             requireKey { key ->
                 val formData = org.w3c.xhr.FormData()
@@ -85,6 +86,8 @@ val AppCard = FC<AppProps> { props ->
                 }
                 scope.launch {
                     uploadFile(url, formData, key = key)
+                    selectedFile = null
+                    message.success("成功")
                     props.onRefresh()
                 }
             }
@@ -171,8 +174,17 @@ val AppCard = FC<AppProps> { props ->
                 create(Typography.Text) { +"更新文件:" }
                 create(Input) { i ->
                     i.type = "file"
-                    i.onChange = { e: dynamic -> handleUpload(e) }
+                    i.onChange = { e: dynamic -> selectedFile = e.target.files[0] }
                 }
+
+                if (selectedFile != null) {
+                    create(Button) { btn ->
+                        btn.type = "primary"
+                        btn.onClick = { handleUpload() }
+                        +"执行更新"
+                    }
+                }
+
                 create(Flex) { f2 ->
                     f2.align = "center"
                     f2.gap = "small"

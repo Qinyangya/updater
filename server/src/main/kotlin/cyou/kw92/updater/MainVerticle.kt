@@ -17,7 +17,22 @@ class MainVerticle : CoroutineVerticle(), CoroutineRouterSupport {
 
     override suspend fun start() {
         val router = Router.router(vertx)
-        router.route().handler(BodyHandler.create().setUploadsDirectory("file-uploads"))
+        router.route().handler(BodyHandler.create().setUploadsDirectory("file-uploads").setBodyLimit(2048L * 1024 * 1024))
+        router.route().failureHandler { ctx ->
+            val failure = ctx.failure()
+            val method = ctx.request().method()
+            val uri = ctx.request().uri()
+            if (failure != null) {
+                System.err.println("Router failure on $method $uri:")
+                failure.printStackTrace()
+            } else {
+                System.err.println("Router error ${ctx.statusCode()} on $method $uri")
+            }
+            if (!ctx.response().ended()) {
+                ctx.response().setStatusCode(ctx.statusCode().takeIf { it != -1 } ?: 500)
+                    .end(failure?.message ?: "Internal Server Error")
+            }
+        }
 
         fun checkKey(ctx: RoutingContext): Boolean {
             val key = ctx.request().getParam("key")
@@ -55,14 +70,16 @@ class MainVerticle : CoroutineVerticle(), CoroutineRouterSupport {
         val server = vertx.createHttpServer().requestHandler(router).listen(44444).coAwait()
         println("HTTP server started on port ${server.actualPort()}")
         for ((id, config) in State.configs) {
-            if (config.pid != 0L) {
-                println("stopping application $id")
-                State.persistAndApply(Event.AppRequestedStop(id))
-            }
-            if (config.autoStart) {
-                println("starting application $id")
-                State.persistAndApply(Event.AppRequestedStart(id))
-            }
+            runCatching {
+                if (config.pid != 0L) {
+                    println("stopping application $id")
+                    State.persistAndApply(Event.AppRequestedStop(id))
+                }
+                if (config.autoStart) {
+                    println("starting application $id")
+                    State.persistAndApply(Event.AppRequestedStart(id))
+                }
+            }.onFailure { it.printStackTrace() }
         }
     }
 }

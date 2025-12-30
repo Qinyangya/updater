@@ -64,18 +64,22 @@ abstract class Event {
             State.persistAndApply(AppStarted(id, process.pid()))
             process.onExit().thenAccept {
                 CoroutineScope(Dispatchers.IO).launch {
-                    State.persistAndApply(AppStopped(id))
+                    runCatching { State.persistAndApply(AppStopped(id)) }.onFailure { it.printStackTrace() }
                 }
             }
             CoroutineScope(Dispatchers.IO).launch {
-                process.inputReader().useLines { lines ->
-                    lines.forEach { line -> State.persistAndApply(Stdout(id, line)) }
-                }
+                runCatching {
+                    process.inputReader().useLines { lines ->
+                        lines.forEach { line -> State.persistAndApply(Stdout(id, line)) }
+                    }
+                }.onFailure { it.printStackTrace() }
             }
             CoroutineScope(Dispatchers.IO).launch {
-                process.errorReader().useLines { lines ->
-                    lines.forEach { line -> State.persistAndApply(Stderr(id, line)) }
-                }
+                runCatching {
+                    process.errorReader().useLines { lines ->
+                        lines.forEach { line -> State.persistAndApply(Stderr(id, line)) }
+                    }
+                }.onFailure { it.printStackTrace() }
             }
         }
     }

@@ -48,3 +48,6 @@ external val List: dynamic
 
 @JsName("Tabs")
 external val Tabs: dynamic
+
+@JsName("message")
+external val message: dynamic
