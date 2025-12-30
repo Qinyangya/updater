@@ -13,9 +13,9 @@ data class AppStatusInfo(
     val filePath: String,
     val autoStart: Boolean,
     val args: List<String>,
-    val pid: Double? // JS numbers are doubles, 0 = not running
+    val pid: Long? // null = not running
 ) {
-    val running: Boolean get() = pid != null && pid > 0
+    val running: Boolean get() = pid != null && pid > 0L
 }
 
 external interface AppProps : Props {
@@ -162,7 +162,7 @@ val AppCard = FC<AppProps> { props ->
                     create(Typography.Text) { t ->
                         t.strong = true
                         t.type = if (app.running) "success" else "secondary"
-                        +if (app.running) "状态: 运行中 (PID: ${app.pid?.toInt()})" else "状态: 已停止"
+                        +if (app.running) "状态: 运行中 (PID: ${app.pid})" else "状态: 已停止"
                     }
                 }
 
@@ -278,7 +278,7 @@ val App = FC<Props> {
                     filePath = obj.filePath as String,
                     autoStart = obj.autoStart as Boolean,
                     args = argsArr.toList(),
-                    pid = obj.pid as? Double
+                    pid = (obj.pid as? String)?.toLongOrNull()
                 )
             }
             apps = list

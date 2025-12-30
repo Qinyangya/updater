@@ -57,7 +57,10 @@ data class AppConfig(
             val result = JsonArray()
             for ((id, config) in State.configs) {
                 if (idMatcher == null || idMatcher == id.toString()) {
-                    result.add(JsonObject.mapFrom(config).put("id", id))
+                    val json = JsonObject.mapFrom(config)
+                        .put("id", id.toString())
+                        .put("pid", if (config.pid != 0L) config.pid.toString() else null)
+                    result.add(json)
                 }
             }
             return result
