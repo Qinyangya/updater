@@ -1,12 +1,11 @@
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import org.w3c.files.Blob
 import react.*
 import react.dom.client.createRoot
 import web.dom.ElementId
 import web.dom.document
 import kotlin.js.json
-import kotlinx.coroutines.*
-import org.w3c.dom.HTMLInputElement
-import kotlinx.browser.window
-import org.w3c.files.Blob
 
 data class AppStatusInfo(
     val id: String,
@@ -26,6 +25,7 @@ external interface AppProps : Props {
 
 val AppCard = FC<AppProps> { props ->
     val app = props.app
+    val scope = useMemo(emptyArray<Any?>()) { MainScope() }
     var isLogsModalOpen by useState(false)
     var stdout by useState(emptyList<String>())
     var stderr by useState(emptyList<String>())
@@ -34,17 +34,17 @@ val AppCard = FC<AppProps> { props ->
     var alsoIps by useState("")
 
     fun fetchLogs() {
-        MainScope().launch {
+        scope.launch {
             val res = api("/api/app/logs", json("id" to app.id))
             stdout = (res.stdout as Array<String>).toList()
             stderr = (res.stderr as Array<String>).toList()
             isLogsModalOpen = true
         }
     }
-    
+
     fun handleStart() {
         requireKey { key ->
-            MainScope().launch {
+            scope.launch {
                 api("/api/app/start", json("id" to app.id), key = key)
                 props.onRefresh()
             }
@@ -53,7 +53,7 @@ val AppCard = FC<AppProps> { props ->
 
     fun handleStop() {
         requireKey { key ->
-            MainScope().launch {
+            scope.launch {
                 api("/api/app/stop", json("id" to app.id), key = key)
                 props.onRefresh()
             }
@@ -62,7 +62,7 @@ val AppCard = FC<AppProps> { props ->
 
     fun handleRemove() {
         requireKey { key ->
-            MainScope().launch {
+            scope.launch {
                 api("/api/app/remove", json("id" to app.id), key = key)
                 props.onRefresh()
             }
@@ -83,7 +83,7 @@ val AppCard = FC<AppProps> { props ->
                 if (alsoIps.isNotBlank()) {
                     url += "&also=${encodedPath(alsoIps)}"
                 }
-                MainScope().launch {
+                scope.launch {
                     uploadFile(url, formData, key = key)
                     props.onRefresh()
                 }
@@ -91,34 +91,35 @@ val AppCard = FC<AppProps> { props ->
         }
     }
 
-    create(Fragment) {
+    create(Fragment) { p ->
+        p.key = "fragment"
         create(Card) { p ->
             p.title = app.name
             p.extra = Fragment.create {
-                 create(Space) {
-                     create(Button) { btn ->
-                         btn.onClick = { fetchLogs() }
-                         +"查看日志"
-                     }
-                     if (app.running) {
-                         create(Button) { btn ->
-                             btn.danger = true
-                             btn.onClick = { handleStop() }
-                             +"停止"
-                         }
-                     } else {
-                         create(Button) { btn ->
-                             btn.type = "primary"
-                             btn.onClick = { handleStart() }
-                             +"启动"
-                         }
-                     }
-                     create(Button) { btn ->
-                         btn.danger = true
-                         btn.icon = Fragment.create { create(DeleteOutlined) }
-                         btn.onClick = { handleRemove() }
-                     }
-                 }
+                create(Space) {
+                    create(Button) { btn ->
+                        btn.onClick = { fetchLogs() }
+                        +"查看日志"
+                    }
+                    if (app.running) {
+                        create(Button) { btn ->
+                            btn.danger = true
+                            btn.onClick = { handleStop() }
+                            +"停止"
+                        }
+                    } else {
+                        create(Button) { btn ->
+                            btn.type = "primary"
+                            btn.onClick = { handleStart() }
+                            +"启动"
+                        }
+                    }
+                    create(Button) { btn ->
+                        btn.danger = true
+                        btn.icon = Fragment.create { create(DeleteOutlined) }
+                        btn.onClick = { handleRemove() }
+                    }
+                }
             }
             p.style = styles("marginBottom" to "16px")
 
@@ -126,35 +127,37 @@ val AppCard = FC<AppProps> { props ->
                 f.vertical = true
                 f.gap = "small"
 
-                create(Typography.Text) { t ->
-                   +"路径: ${app.filePath}"
+                create(Typography.Text) {
+                    +"路径: ${app.filePath}"
                 }
                 create(Flex) { f2 ->
                     f2.align = "center"
                     f2.gap = "small"
-                    create(Typography.Text) { t -> +"自动启动:" }
+                    create(Typography.Text) { +"自动启动:" }
                     create(Switch) { s ->
                         s.checked = app.autoStart
                         s.onChange = { checked: Boolean ->
                             requireKey { key ->
-                                MainScope().launch {
-                                    api("/api/app/update", json(
-                                        "id" to app.id,
-                                        "name" to app.name,
-                                        "filePath" to app.filePath,
-                                        "autoStart" to checked,
-                                        "args" to app.args.toTypedArray()
-                                    ), key = key)
+                                scope.launch {
+                                    api(
+                                        "/api/app/update", json(
+                                            "id" to app.id,
+                                            "name" to app.name,
+                                            "filePath" to app.filePath,
+                                            "autoStart" to checked,
+                                            "args" to app.args.toTypedArray()
+                                        ), key = key
+                                    )
                                     props.onRefresh()
                                 }
                             }
                         }
                     }
                 }
-                create(Typography.Text) { t ->
-                   +"参数: ${app.args.joinToString(" ")}"
+                create(Typography.Text) {
+                    +"参数: ${app.args.joinToString(" ")}"
                 }
-                
+
                 create(Space) {
                     create(Typography.Text) { t ->
                         t.strong = true
@@ -165,7 +168,7 @@ val AppCard = FC<AppProps> { props ->
 
                 create(Divider)
 
-                create(Typography.Text) { t -> +"更新文件:" }
+                create(Typography.Text) { +"更新文件:" }
                 create(Input) { i ->
                     i.type = "file"
                     i.onChange = { e: dynamic -> handleUpload(e) }
@@ -173,7 +176,7 @@ val AppCard = FC<AppProps> { props ->
                 create(Flex) { f2 ->
                     f2.align = "center"
                     f2.gap = "small"
-                    create(Typography.Text) { t -> +"自定义路径:" }
+                    create(Typography.Text) { +"自定义路径:" }
                     create(Switch) { s ->
                         s.checked = useCustomPath
                         s.onChange = { checked: Boolean -> useCustomPath = checked }
@@ -186,7 +189,7 @@ val AppCard = FC<AppProps> { props ->
                         i.onChange = { e: dynamic -> customPath = e.target.value as String }
                     }
                 }
-                create(Typography.Text) { t -> +"同步更新这些 IP (逗号分隔):" }
+                create(Typography.Text) { +"同步更新这些 IP (逗号分隔):" }
                 create(Input) { i ->
                     i.placeholder = "192.168.1.101, 192.168.1.102"
                     i.value = alsoIps
@@ -201,7 +204,7 @@ val AppCard = FC<AppProps> { props ->
             m.onCancel = { isLogsModalOpen = false }
             m.onOk = { isLogsModalOpen = false }
             m.width = 800
-            
+
             create(Tabs) { t ->
                 t.items = arrayOf(
                     json(
@@ -262,8 +265,10 @@ val App = FC<Props> {
     var newAppArgs by useState(emptyList<String>())
     var newAppAutoStart by useState(true)
 
+    val scope = useMemo(emptyArray<Any?>()) { MainScope() }
+
     fun refresh() {
-        MainScope().launch {
+        scope.launch {
             val data = api("/api/app/list", json("id" to null))
             val list = (data as Array<dynamic>).map { obj ->
                 val argsArr = obj.args as Array<String>
@@ -280,20 +285,22 @@ val App = FC<Props> {
         }
     }
 
-    useEffect(emptyArray<Any?>()) {
+    useEffectOnce {
         refresh()
     }
 
     fun handleCreate() {
         if (newAppName.isNotBlank() && newAppPath.isNotBlank()) {
             requireKey { key ->
-                MainScope().launch {
-                    api("/api/app/create", json(
-                        "name" to newAppName,
-                        "filePath" to newAppPath,
-                        "autoStart" to newAppAutoStart,
-                        "args" to newAppArgs.filter { it.isNotBlank() }.toTypedArray()
-                    ), key = key)
+                scope.launch {
+                    api(
+                        "/api/app/create", json(
+                            "name" to newAppName,
+                            "filePath" to newAppPath,
+                            "autoStart" to newAppAutoStart,
+                            "args" to newAppArgs.filter { it.isNotBlank() }.toTypedArray()
+                        ), key = key
+                    )
                     newAppName = ""
                     newAppPath = ""
                     newAppArgs = emptyList()
@@ -308,10 +315,10 @@ val App = FC<Props> {
         r.key = "row"
         r.justify = "center"
         r.style = styles("padding" to "20px")
-        
+
         create(Col) { c ->
             c.xs = 24; c.md = 16; c.lg = 12
-            
+
             create(Flex) { f ->
                 f.justify = "space-between"
                 f.align = "center"
@@ -325,11 +332,11 @@ val App = FC<Props> {
             create(Card) { card ->
                 card.title = "创建新应用"
                 card.style = styles("marginBottom" to "20px")
-                
+
                 create(Flex) { f ->
                     f.vertical = true
                     f.gap = "small"
-                    
+
                     create(Input) { i ->
                         i.placeholder = "应用名称"
                         i.value = newAppName
@@ -344,14 +351,14 @@ val App = FC<Props> {
                     create(Flex) { f2 ->
                         f2.align = "center"
                         f2.gap = "small"
-                        create(Typography.Text) { t -> +"自动启动:" }
+                        create(Typography.Text) { +"自动启动:" }
                         create(Switch) { s ->
                             s.checked = newAppAutoStart
                             s.onChange = { checked: Boolean -> newAppAutoStart = checked }
                         }
                     }
-                    
-                    create(Typography.Text) { t -> +"启动参数:" }
+
+                    create(Typography.Text) { +"启动参数:" }
                     newAppArgs.forEachIndexed { index, arg ->
                         create(Flex) { argFlex ->
                             argFlex.key = index.toString()
@@ -391,11 +398,11 @@ val App = FC<Props> {
                 create(Empty)
             } else {
                 apps.forEach { app ->
-                     create(AppCard) { p ->
-                         p.key = app.id
-                         p.app = app
-                         p.onRefresh = { refresh() }
-                     }
+                    create(AppCard) { p ->
+                        p.key = app.id
+                        p.app = app
+                        p.onRefresh = { refresh() }
+                    }
                 }
             }
         }
