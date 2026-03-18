@@ -49,5 +49,23 @@ external val List: dynamic
 @JsName("Tabs")
 external val Tabs: dynamic
 
+@JsName("Layout")
+external val Layout: dynamic
+
+@JsName("Menu")
+external val Menu: FC<Props>
+
 @JsName("message")
 external val message: dynamic
+
+@JsName("Table")
+external val Table: FC<Props>
+
+@JsName("Form")
+external val Form: dynamic
+
+@JsName("Select")
+external val Select: FC<Props>
+
+@JsName("DatePicker")
+external val DatePicker: FC<Props>

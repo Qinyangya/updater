@@ -270,7 +270,7 @@ val AppCard = FC<AppProps> { props ->
     }
 }
 
-val App = FC<Props> {
+val AppManager = FC<Props> {
     var apps by useState(emptyList<AppStatusInfo>())
     var newAppName by useState("")
     var newAppPath by useState("")
@@ -324,20 +324,15 @@ val App = FC<Props> {
     }
 
     create(Row) { r ->
-        r.key = "row"
         r.justify = "center"
         r.style = styles("padding" to "20px")
 
         create(Col) { c ->
-            c.xs = 24; c.md = 16; c.lg = 12
+            c.xs = 24; c.md = 20; c.lg = 18
 
-            create(Flex) { f ->
-                f.justify = "space-between"
-                f.align = "center"
-                create(Typography.Title) { t ->
-                    t.level = 2
-                    +"AppImage 管理器"
-                }
+            create(Typography.Title) { t ->
+                t.level = 2
+                +"AppImage 管理"
             }
 
             // Create Form
@@ -414,6 +409,77 @@ val App = FC<Props> {
                         p.key = app.id
                         p.app = app
                         p.onRefresh = { refresh() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+val App = FC<Props> {
+    var selectedKey by useState("apps")
+
+    create(Layout) { l ->
+        l.style = styles("minHeight" to "100vh")
+
+        create(Layout.Sider) { s ->
+            s.width = 200
+            s.theme = "dark"
+
+            create(Menu) { m ->
+                m.theme = "dark"
+                m.mode = "inline"
+                m.selectedKeys = arrayOf(selectedKey)
+                m.onClick = { e: dynamic -> selectedKey = e.key as String }
+                m.items = arrayOf(
+                    json(
+                        "key" to "realtime",
+                        "label" to "实时视频",
+                        "icon" to Fragment.create { create(VideoCameraOutlined) }
+                    ),
+                    json(
+                        "key" to "history",
+                        "label" to "历史视频",
+                        "icon" to Fragment.create { create(HistoryOutlined) }
+                    ),
+                    json(
+                        "key" to "alarm",
+                        "label" to "报警中心",
+                        "icon" to Fragment.create { create(BellOutlined) }
+                    ),
+                    json(
+                        "key" to "monitor",
+                        "label" to "设备监控",
+                        "icon" to Fragment.create { create(MonitorOutlined) }
+                    ),
+                    json(
+                        "key" to "config",
+                        "label" to "配置管理",
+                        "icon" to Fragment.create { create(SettingOutlined) },
+                        "children" to arrayOf(
+                            json("key" to "config_model", "label" to "模型管理"),
+                            json("key" to "config_camera", "label" to "摄像机管理"),
+                            json("key" to "config_location", "label" to "地点管理"),
+                            json("key" to "config_network", "label" to "网络配置")
+                        )
+                    ),
+                    json(
+                        "key" to "apps",
+                        "label" to "应用管理",
+                        "icon" to Fragment.create { create(DashboardOutlined) }
+                    )
+                )
+            }
+        }
+
+        create(Layout) { l2 ->
+            create(Layout.Content) { c ->
+                c.style = styles("background" to "#fff", "padding" to "24px", "margin" to 0)
+
+                when (selectedKey) {
+                    "apps" -> create(AppManager)
+                    else -> create(Empty) {
+                        it.description = "模块 $selectedKey 正在开发中..."
                     }
                 }
             }
